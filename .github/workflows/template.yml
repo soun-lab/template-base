@@ -44,8 +44,9 @@ jobs:
       - name: Copiar o template para três repositórios novos
         run: |
           for nome in com-flags com-perguntas invalido; do
-            mkdir -p "$RUNNER_TEMP/$nome"
-            tar --exclude=.git -cf - . | tar -xf - -C "$RUNNER_TEMP/$nome"
+            # cp e não tar: o tar do Git Bash não abre caminhos como D:\a\_temp.
+            cp -R . "$RUNNER_TEMP/$nome"
+            rm -rf "$RUNNER_TEMP/$nome/.git"
           done
           git -C "$RUNNER_TEMP/com-flags" init -q   # o actionlint só roda dentro de um repositório git
 
