@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Actions usadas direto nas workflows deste repositório.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+
+  # Quando o projeto tiver dependências, acrescente o ecossistema dele. Exemplo (Node):
+  # - package-ecosystem: npm
+  #   directory: /
+  #   schedule:
+  #     interval: monthly
+  #   open-pull-requests-limit: 5
+  #   groups:
+  #     dev:
+  #       dependency-type: development
+  #       update-types: [minor, patch]
+  #   commit-message:
+  #     prefix: chore

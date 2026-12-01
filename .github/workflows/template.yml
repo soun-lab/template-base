@@ -1,0 +1,97 @@
+name: template
+
+# Só do repositório de template (o init apaga este arquivo).
+# Cria repositórios novos numa cópia, em Linux, macOS (bash 3.2) e Windows (Git Bash):
+# pelo init com flags e respondendo as perguntas; confere que nenhum marcador sobra,
+# que valor inválido não muda nada e que as workflows geradas passam no actionlint.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  novo-repo:
+    name: Repo novo pelo init (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Repositório público: nenhuma chave escrita nos arquivos.
+      - name: Nenhuma chave escrita
+        run: |
+          padrao='AIza[0-9A-Za-z_-]{20,}|-----BEGIN|"type": *"service_account"|ghp_[0-9A-Za-z]{30,}|github_pat_'
+          if grep -rnE "$padrao" --exclude-dir=.git --exclude=template.yml .; then
+            echo "::error::Achei algo com cara de chave. Troque por secret ou variável."
+            exit 1
+          fi
+
+      - name: Copiar o template para três repositórios novos
+        run: |
+          for nome in com-flags com-perguntas invalido; do
+            mkdir -p "$RUNNER_TEMP/$nome"
+            tar --exclude=.git -cf - . | tar -xf - -C "$RUNNER_TEMP/$nome"
+          done
+          git -C "$RUNNER_TEMP/com-flags" init -q   # o actionlint só roda dentro de um repositório git
+
+      - name: Init com flags
+        working-directory: ${{ runner.temp }}/com-flags
+        run: >-
+          bash scripts/init.sh --yes --repo meu-projeto --title "Meu Projeto & Cia/2"
+          --description "Ferramenta que faz X (com \"aspas\" e barra \\)." --codeowner @exemplo
+
+      - name: Nenhum marcador nem arquivo do template sobrou
+        working-directory: ${{ runner.temp }}/com-flags
+        run: |
+          if grep -rnE 'template-base|Template Base|template:inicio|template:fim|Descrição do projeto em uma frase' --exclude-dir=.git .; then
+            echo "::error::Sobrou marcador do template depois do init."
+            exit 1
+          fi
+          for f in scripts .github/workflows/template.yml; do
+            if [ -e "$f" ]; then echo "::error::$f devia ter sido apagado."; exit 1; fi
+          done
+          head -1 README.md | grep -qxF '# Meu Projeto & Cia/2'
+          grep -qxF 'Ferramenta que faz X (com "aspas" e barra \).' README.md
+          grep -qxF '* @exemplo' .github/CODEOWNERS
+          grep -qxF '# Meu Projeto & Cia/2' AGENTS.md
+          echo "Init ok."
+
+      - name: Init respondendo as perguntas (Enter aceita o padrão)
+        working-directory: ${{ runner.temp }}/com-perguntas
+        run: |
+          printf 'meu-projeto\n\nFaz X.\n@org/time\n' | bash scripts/init.sh
+          head -1 README.md | grep -qxF '# Meu Projeto'
+          grep -qxF 'Faz X.' README.md
+          grep -qxF '* @org/time' .github/CODEOWNERS
+          echo "Perguntas ok."
+
+      - name: Valor inválido não muda nada
+        working-directory: ${{ runner.temp }}/invalido
+        run: |
+          if bash scripts/init.sh --yes --repo 'nome com espaço'; then
+            echo "::error::O init aceitou um nome de repositório inválido."
+            exit 1
+          fi
+          test -f scripts/init.sh
+          grep -q 'template:inicio' README.md
+          echo "Inválido recusado."
+
+      - name: Workflows geradas (actionlint)
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/com-flags
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color

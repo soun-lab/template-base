@@ -1,0 +1,26 @@
+name: ci
+
+# Lint e testes pelo base-ci de soun-lab/workflows. Os comandos vazios são pulados;
+# o shellcheck (nos .sh) e o actionlint (nas workflows) rodam sempre.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base:
+    uses: soun-lab/workflows/.github/workflows/base-ci.yml@v1
+    # Preencha quando o projeto tiver código. Exemplo (Node):
+    # with:
+    #   node-version: "24"
+    #   install: npm ci
+    #   lint: npm run lint
+    #   test: npm test
